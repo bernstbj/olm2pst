@@ -5,6 +5,8 @@ OLM to PST Converter Pipeline
 A two-stage pipeline that converts Outlook for Mac (.olm) archives to
 Outlook for Windows (.pst) files.
 
+2026-08-08, Brian J. Bernstein
+
 Stage 1: OLM → EML  (cross-platform, pure Python)
 Stage 2: EML → PST  (Windows-only, requires Outlook + pywin32)
 
@@ -48,6 +50,13 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.parser import BytesParser
 from email.utils import parsedate_to_datetime, getaddresses
+
+
+# --- Program metadata ---
+__program__ = "OLM to PST Converter (olm2pst.py)"
+__version__ = "1.0.3"
+__date__ = "August 2026"
+__author__ = "Brian J. Bernstein (brian@dronefone.com)"
 
 
 # =============================================================================
@@ -1233,7 +1242,7 @@ class PstImporter:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="OLM to PST Converter Pipeline",
+        description=f"{__program__} v{__version__}\n{__date__}, {__author__}",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -1262,6 +1271,9 @@ Examples:
                         help="Root folder name inside the PST (default: 'Imported Mail')")
     parser.add_argument("--quiet", action="store_true",
                         help="Suppress progress output")
+    parser.add_argument("--version", "-V", action="version",
+                        version=f"{__program__} v{__version__}, {__date__}, {__author__}",
+                        help="Show program version and exit")
 
     args = parser.parse_args()
 
@@ -1289,6 +1301,9 @@ Examples:
             parser.error("--output is required for Stage 2")
 
     verbose = not args.quiet
+
+    if verbose:
+        print(f"{__program__} v{__version__}\n{__date__}, {__author__}")
 
     # Run Stage 1
     if not args.stage2_only:
@@ -1320,3 +1335,4 @@ Examples:
 
 if __name__ == "__main__":
     main()
+
