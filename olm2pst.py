@@ -7,22 +7,22 @@ Outlook for Windows (.pst) files.
 
 2026-08-08, Brian J. Bernstein
 
-Stage 1: OLM → EML  (cross-platform, pure Python)
-Stage 2: EML → PST  (Windows-only, requires Outlook + pywin32)
+Stage 1: OLM -> EML  (cross-platform, pure Python)
+Stage 2: EML -> PST  (Windows-only, requires Outlook + pywin32)
 
 Requirements:
     - Python 3.9+
     - pywin32 (pip install pywin32)
-    - Microsoft Outlook installed on Windows (M365 / 2019 / 2016+)
+    - Microsoft Outlook installed on Windows (2016+)
 
 Usage:
-    # Full pipeline (OLM → PST):
+    # Full pipeline (OLM -> PST):
     python olm_to_pst.py --olm "archive.olm" --output "output.pst"
 
-    # Stage 1 only (OLM → EML, cross-platform):
+    # Stage 1 only (OLM -> EML, cross-platform):
     python olm_to_pst.py --olm "archive.olm" --eml-dir "./eml_output" --stage1-only
 
-    # Stage 2 only (EML → PST, Windows + Outlook):
+    # Stage 2 only (EML -> PST, Windows + Outlook):
     python olm_to_pst.py --eml-dir "./eml_output" --output "output.pst" --stage2-only
 
     # With options:
@@ -60,7 +60,7 @@ __author__ = "Brian J. Bernstein (brian@dronefone.com)"
 
 
 # =============================================================================
-# STAGE 1: OLM → EML (Cross-platform, pure Python)
+# STAGE 1: OLM -> EML (Cross-platform, pure Python)
 # =============================================================================
 
 class OlmExtractor:
@@ -82,7 +82,7 @@ class OlmExtractor:
         """Main extraction method. Returns stats dict."""
         if self.verbose:
             print(f"\n{'='*60}")
-            print(f"STAGE 1: Extracting OLM → EML")
+            print(f"STAGE 1: Extracting OLM -> EML")
             print(f"  Source: {self.olm_path}")
             print(f"  Output: {self.output_dir}")
             print(f"{'='*60}\n")
@@ -93,7 +93,7 @@ class OlmExtractor:
         tmpdir = tempfile.mkdtemp(prefix="olm_extract_")
         try:
             if self.verbose:
-                print("Extracting OLM archive (ZIP)...")
+                print("Extracting OLM archive...")
 
             try:
                 self._safe_extract_olm(self.olm_path, tmpdir)
@@ -138,7 +138,7 @@ class OlmExtractor:
 
     def _safe_extract_olm(self, olm_path: str, dest_dir: str):
         """
-        Extract OLM (ZIP) safely, handling Windows long path and
+        Extract OLM safely, handling Windows long path and
         illegal filename issues.
         
         Problems addressed:
@@ -460,14 +460,14 @@ class OlmExtractor:
 
 
 # =============================================================================
-# STAGE 2: EML → PST (Windows-only, requires Outlook + pywin32)
+# STAGE 2: EML -> PST (Windows-only, requires Outlook + pywin32)
 # =============================================================================
 
 def check_windows_requirements():
     """Verify we're on Windows with Outlook and pywin32 available."""
     if sys.platform != 'win32':
-        print("\nERROR: Stage 2 (EML → PST) requires Windows + Microsoft Outlook.")
-        print("       You can run Stage 1 (OLM → EML) on any platform with --stage1-only,")
+        print("\nERROR: Stage 2 (EML -> PST) requires Windows + Microsoft Outlook.")
+        print("       You can run Stage 1 (OLM -> EML) on any platform with --stage1-only,")
         print("       then transfer the EML files to Windows for Stage 2.")
         sys.exit(1)
     
@@ -1016,12 +1016,12 @@ class PstImporter:
             return False  # Can't check — connection might be dead
 
     def run(self) -> dict:
-        """Execute the EML → PST import with crash recovery and checkpoint resume."""
+        """Execute the EML -> PST import with crash recovery and checkpoint resume."""
         import win32com.client as win32
 
         if self.verbose:
             print(f"\n{'='*60}")
-            print(f"STAGE 2: Importing EML → PST")
+            print(f"STAGE 2: Importing EML -> PST")
             print(f"  Source:   {self.eml_dir}")
             print(f"  Output:   {self.output_path}")
             print(f"  Max Size: {self.max_pst_gb} GB per PST")
@@ -1246,13 +1246,13 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Full pipeline (OLM → PST):
+  # Full pipeline (OLM -> PST):
   python olm_to_pst.py --olm archive.olm --output output.pst
 
-  # Stage 1 only (OLM → EML, works on any OS):
+  # Stage 1 only (OLM -> EML, works on any OS):
   python olm_to_pst.py --olm archive.olm --eml-dir ./eml_files --stage1-only
 
-  # Stage 2 only (EML → PST, Windows + Outlook only):
+  # Stage 2 only (EML -> PST, Windows + Outlook only):
   python olm_to_pst.py --eml-dir ./eml_files --output output.pst --stage2-only
         """)
 
@@ -1260,9 +1260,9 @@ Examples:
     parser.add_argument("--eml-dir", help="Directory for intermediate EML files")
     parser.add_argument("--output", "-o", help="Path for output .pst file")
     parser.add_argument("--stage1-only", action="store_true",
-                        help="Only run Stage 1 (OLM → EML)")
+                        help="Only run Stage 1 (OLM -> EML)")
     parser.add_argument("--stage2-only", action="store_true",
-                        help="Only run Stage 2 (EML → PST)")
+                        help="Only run Stage 2 (EML -> PST)")
     parser.add_argument("--max-pst-gb", type=float, default=15.0,
                         help="Max PST size in GB before splitting (default: 15)")
     parser.add_argument("--split-by", choices=["year"],
@@ -1271,7 +1271,7 @@ Examples:
                         help="Root folder name inside the PST (default: 'Imported Mail')")
     parser.add_argument("--quiet", action="store_true",
                         help="Suppress progress output")
-    parser.add_argument("--version", "-V", action="version",
+    parser.add_argument("--version", "-v", action="version",
                         version=f"{__program__} v{__version__}, {__date__}, {__author__}",
                         help="Show program version and exit")
 
