@@ -1,36 +1,12 @@
 #!/usr/bin/env python3
-"""
-OLM to PST Converter Pipeline
-==============================
-A two-stage pipeline that converts Outlook for Mac (.olm) archives to
-Outlook for Windows (.pst) files.
-
-2026-08-08, Brian J. Bernstein
-
-Stage 1: OLM -> EML  (cross-platform, pure Python)
-Stage 2: EML -> PST  (Windows-only, requires Outlook + pywin32)
-
-Requirements:
-    - Python 3.9+
-    - pywin32 (pip install pywin32)
-    - Microsoft Outlook installed on Windows (2016+)
-
-Usage:
-    # Full pipeline (OLM -> PST):
-    python olm_to_pst.py --olm "archive.olm" --output "output.pst"
-
-    # Stage 1 only (OLM -> EML, cross-platform):
-    python olm_to_pst.py --olm "archive.olm" --eml-dir "./eml_output" --stage1-only
-
-    # Stage 2 only (EML -> PST, Windows + Outlook):
-    python olm_to_pst.py --eml-dir "./eml_output" --output "output.pst" --stage2-only
-
-    # With options:
-    python olm_to_pst.py --olm "archive.olm" --output "output.pst" \
-        --max-pst-gb 15 --split-by year --pst-root "Imported Mail"
-
-License: GPL3
-"""
+#
+# OLM to PST Conversion tool (olm2pst.py)
+#
+# 2026-08-07, Brian J. Bernstein
+#
+# A two-stage pipeline that converts Outlook for Mac (.olm) archives to
+# Outlook for Windows (.pst) files.
+#
 
 import os
 import sys
