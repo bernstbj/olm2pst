@@ -29,7 +29,7 @@ Usage:
     python olm_to_pst.py --olm "archive.olm" --output "output.pst" \
         --max-pst-gb 15 --split-by year --pst-root "Imported Mail"
 
-License: MIT
+License: GPL3
 """
 
 import os
@@ -54,7 +54,7 @@ from email.utils import parsedate_to_datetime, getaddresses
 
 # --- Program metadata ---
 __program__ = "OLM to PST Converter (olm2pst.py)"
-__version__ = "1.0.3"
+__version__ = "1.0.4"
 __date__ = "August 2026"
 __author__ = "Brian J. Bernstein (brian@dronefone.com)"
 
