@@ -125,47 +125,47 @@ python migrate.py --eml-dir eml-dir --output "C:\Users\you\Documents\archive.pst
 I did a lot of debugging and encountered a number of issues that came up. Actual bugs were fixed, but some things just need to be pointed out. As such, if something goes wrong, it's probably here.
 
 ### Issue 1: Windows "path too long" during extraction
-**Symptom:** `FileNotFoundError` on a huge attachment filename during Stage 1.
-**Cause:** OLM notification attachments can have 250+ character filenames that blow past Windows' 260-char `MAX_PATH` limit.
-**Handled automatically:** the extractor sanitizes illegal characters, truncates over-long components (keeping extensions), and applies the `\\?\` long-path prefix. Unwritable files are logged and skipped rather than crashing the run.
+- **Symptom:** `FileNotFoundError` on a huge attachment filename during Stage 1.
+- **Cause:** OLM notification attachments can have 250+ character filenames that blow past Windows' 260-char `MAX_PATH` limit.
+- **Handled automatically:** the extractor sanitizes illegal characters, truncates over-long components (keeping extensions), and applies the `\\?\` long-path prefix. Unwritable files are logged and skipped rather than crashing the run.
 
 ### Issue 2: Temp dir cleanup error at the end of Stage 1
-**Symptom:** `OSError: [WinError 145] The directory is not empty` during cleanup.
-**Cause:** With 100K+ extracted files, Windows (antivirus, Search indexer) briefly holds file handles, so Python can't delete the temp dir.
-**Handled automatically:** cleanup uses `ignore_errors=True`. **This error is harmless - your EML files are already written.** If you see this, Stage 1 still succeeded, but the temp directory might not have been cleaned up.
+- **Symptom:** `OSError: [WinError 145] The directory is not empty` during cleanup.
+- **Cause:** With 100K+ extracted files, Windows (antivirus, Search indexer) briefly holds file handles, so Python can't delete the temp dir.
+- **Handled automatically:** cleanup uses `ignore_errors=True`. **This error is harmless - your EML files are already written.** If you see this, Stage 1 still succeeded, but the temp directory might not have been cleaned up.
 
 ### Issue 3: Outlook refuses to create the PST
-**Symptom:** `The Outlook data file (.pst) failed to load for this session.` on `AddStoreEx`.
-**Causes & fixes:**
-- **`--output` was a directory, not a file.** Pass a full path ending in `.pst` (e.g. `...\archive.pst`), not just `...\out`.
-- **The target folder is one Outlook won't write to.** `Documents` works reliably; `Desktop\<project>\out` sometimes doesn't. **Put the PST in `Documents`.**
+- **Symptom:** `The Outlook data file (.pst) failed to load for this session.` on `AddStoreEx`.
+- **Causes & fixes:**
+  - **`--output` was a directory, not a file.** Pass a full path ending in `.pst` (e.g. `...\archive.pst`), not just `...\out`.
+  - **The target folder is one Outlook won't write to.** `Documents` works reliably; `Desktop\<project>\out` sometimes doesn't. **Put the PST in `Documents`.**
 - **Outlook isn't fully loaded.** Open Outlook manually, wait for the inbox to appear, then run.
 
 ### Issue 4: `0x8xxx0111` errors / Outlook wants you to "find" a missing PST
-**Symptom:** Store enumeration fails with `OLE error 0x84140111` (or `0x88340111`, `0x90740111`, ...), or Outlook pops a dialog asking you to locate a `.pst` file that no longer exists.
-**Cause:** A previous crashed run left a **ghost data-file reference** in Outlook's profile pointing at a PST you've since deleted.
-**Fix (one-time profile cleanup):**
-1. Close Outlook completely: `taskkill /f /im OUTLOOK.EXE`
-2. Open **Control Panel -> Mail (Microsoft Outlook) -> Show Profiles -> your profile -> Properties -> Data Files**
+- **Symptom:** Store enumeration fails with `OLE error 0x84140111` (or `0x88340111`, `0x90740111`, ...), or Outlook pops a dialog asking you to locate a `.pst` file that no longer exists.
+- **Cause:** A previous crashed run left a **ghost data-file reference** in Outlook's profile pointing at a PST you've since deleted.
+- **Fix (one-time profile cleanup):**
+  1. Close Outlook completely: `taskkill /f /im OUTLOOK.EXE`
+  2. Open **Control Panel -> Mail (Microsoft Outlook) -> Show Profiles -> your profile -> Properties -> Data Files**
    (or run `control mlcfg32.cpl`)
-3. **Remove** every dead PST entry - anything that isn't your primary `@...` account OST.
-4. Restart Outlook, dismiss any "file not found" dialog with **Cancel** (not Browse).
+  3. **Remove** every dead PST entry - anything that isn't your primary `@...` account OST.
+  4. Restart Outlook, dismiss any "file not found" dialog with **Cancel** (not Browse).
 
 Alternatively, you can remove the data files by going into Outlook, File -> Account Settings -> Account Settings -> Data Files tab, then 'Remove' the errant PST entry. Yes, I said "Account Settings" twice - first time is the button, second time is the option.
 
 ### Issue 5: `RPC server is unavailable` - Outlook crashed mid-import
-**Symptom:** `(-2147023174, 'The RPC server is unavailable.')` and progress stalls.
-**Cause:** A specific message (often a large one, ~500 KB+) crashes Outlook's COM server outright.
-**Fix (built in):** this is mostly handled automatically as the script detects the RPC failure, **kills and relaunches Outlook**, re-attaches the PST, and retries the message once. If it crashes again, that message is skipped.
-**Skip-ahead:** because bad messages tend to cluster (same day/thread), after a crash the script skips remaining messages sharing the same date prefix rather than restarting Outlook for each one. This turns ~20 restarts into 1.
+- **Symptom:** `(-2147023174, 'The RPC server is unavailable.')` and progress stalls.
+- **Cause:** A specific message (often a large one, ~500 KB+) crashes Outlook's COM server outright.
+- **Fix (built in):** this is mostly handled automatically as the script detects the RPC failure, **kills and relaunches Outlook**, re-attaches the PST, and retries the message once. If it crashes again, that message is skipped.
+- **Skip-ahead:** because bad messages tend to cluster (same day/thread), after a crash the script skips remaining messages sharing the same date prefix rather than restarting Outlook for each one. This turns ~20 restarts into 1.
 
 > If Outlook keeps looping restart forever on the *same* file, let it - after the retry it will `[SKIP]` that file and move on. You'll see a running `Err:` count in the progress line.
 
 ### Issue 6: All messages show today's date
-**Symptom:** Every imported message's Received/Sent time is the day you ran the import.
-**Cause:** `OpenSharedItem` creates the message as an **unsent draft**. For unsent items, Outlook *recomputes* the delivery time to "now" on every save - so setting the timestamp before the `.Move()` gets clobbered by the move.
-**Fix (built in):** after the item is in its final folder, the script (a) clears the `UNSENT` flag and marks the item read, (b) writes `PR_MESSAGE_DELIVERY_TIME` + `PR_CLIENT_SUBMIT_TIME`, then (c) saves. Order matters.
-**Verification:** the first 3 imports print an expected-vs-actual date check:
+- **Symptom:** Every imported message's Received/Sent time is the day you ran the import.
+- **Cause:** `OpenSharedItem` creates the message as an **unsent draft**. For unsent items, Outlook *recomputes* the delivery time to "now" on every save - so setting the timestamp before the `.Move()` gets clobbered by the move.
+- **Fix (built in):** after the item is in its final folder, the script (a) clears the `UNSENT` flag and marks the item read, (b) writes `PR_MESSAGE_DELIVERY_TIME` + `PR_CLIENT_SUBMIT_TIME`, then (c) saves. Order matters.
+- **Verification:** the first 3 imports print an expected-vs-actual date check:
 ```
 Date expected: 2026-04-23 17:24:41+00:00
 Date in PST:   2026-04-23 17:24:41+00:00   OK
@@ -173,14 +173,19 @@ Date in PST:   2026-04-23 17:24:41+00:00   OK
 If you ever see `X MISMATCH`, stop and investigate before committing to a full run.
 
 ### Issue 7: Duplicate messages / EML count nearly doubles
-**Symptom:** Stage 1 reports ~2x the expected message count; you see `..._1.eml` twins.
-**Cause:** OLM search roots overlap (`com.microsoft.__Messages` lives inside `Accounts`), so each XML was discovered twice. You might have run stage 1 twice using the same `eml-out` directory and the same emails were discovered more than once.
-**Fix (partially built in):** a resolved-path `seen` set guarantees each physical message is processed exactly once. **If you need to run stage 1 twice, wipe the `eml-dir` first** - don't mix old duplicate-laden output with a fresh run.
+- **Symptom:** Stage 1 reports ~2x the expected message count; you see `..._1.eml` twins.
+- **Cause:** OLM search roots overlap (`com.microsoft.__Messages` lives inside `Accounts`), so each XML was discovered twice. You might have run stage 1 twice using the same `eml-out` directory and the same emails were discovered more than once.
+- **Fix (partially built in):** a resolved-path `seen` set guarantees each physical message is processed exactly once. **If you need to run stage 1 twice, wipe the `eml-dir` first** - don't mix old duplicate-laden output with a fresh run.
 
 ### Issue 8: Items briefly appear in Drafts
-**Symptom:** You see messages flicker through the Drafts folder during import.
-**Cause:** `OpenSharedItem` stages the message in the default store's Drafts before it's moved into the PST. This is expected and harmless - nothing is left in Drafts, and nothing is sent.
-**Fix:** None, since this is completely normal.
+- **Symptom:** You see messages flicker through the Drafts folder during import.
+- **Cause:** `OpenSharedItem` stages the message in the default store's Drafts before it's moved into the PST. This is expected and harmless - nothing is left in Drafts, and nothing is sent.
+- **Fix:** None, since this is completely normal.
+
+### Issue 9: Outlook says there are no items in my migrated folders
+- **Symptom:** You click in a migrated folder (On My Computer -> Local -> Inbox2025 or something like that) and an icon says "Folder is empty".
+- **Cause:** Outlook hasn't scanned the folder yet (not really sure why or if this correct).
+- **Fix:** In the folder, hit the 'Sync' button. After a moment, the contents should appear.
 
 ---
 
